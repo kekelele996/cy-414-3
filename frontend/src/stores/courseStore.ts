@@ -12,6 +12,7 @@ const demoCourses: Course[] = [
     duration: 60,
     price: 188,
     maxCapacity: 6,
+    remainingSpots: 4,
     schedule: ['2026-06-16T08:00:00+08:00', '2026-06-18T08:00:00+08:00'],
     status: 'published',
     reason: '最近可约',
@@ -30,6 +31,7 @@ const demoCourses: Course[] = [
     duration: 45,
     price: 260,
     maxCapacity: 1,
+    remainingSpots: 1,
     schedule: ['2026-06-16T19:00:00+08:00', '2026-06-19T19:30:00+08:00'],
     status: 'published',
     reason: '训练匹配',
@@ -48,6 +50,7 @@ const demoCourses: Course[] = [
     duration: 50,
     price: 168,
     maxCapacity: 8,
+    remainingSpots: 0,
     schedule: ['2026-06-17T12:30:00+08:00'],
     status: 'published',
     coach: {

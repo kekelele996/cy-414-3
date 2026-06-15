@@ -21,6 +21,7 @@ export interface Course {
   duration: number
   price: number
   maxCapacity: number
+  remainingSpots: number
   schedule: string[]
   status: string
   createdAt?: string

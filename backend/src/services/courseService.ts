@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client'
 import { prisma } from '../config/database'
+import { BookingStatus } from '../constants/booking'
 import { ErrorCodes } from '../constants/errorCodes'
 import { UserRole } from '../constants/user'
 import { AppError } from '../utils/AppError'
@@ -7,7 +8,17 @@ import { logger } from '../utils/logger'
 import type { z } from 'zod'
 import type { courseCreateSchema, courseQuerySchema } from '../models/Course'
 
-function normalizeCourse(course: any) {
+async function countConfirmedBookings(courseId: number): Promise<number> {
+  return prisma.booking.count({
+    where: {
+      courseId,
+      status: BookingStatus.CONFIRMED
+    }
+  })
+}
+
+async function normalizeCourse(course: any) {
+  const confirmedCount = await countConfirmedBookings(course.id)
   return {
     id: course.id,
     coachId: course.coachId,
@@ -16,6 +27,7 @@ function normalizeCourse(course: any) {
     duration: course.duration,
     price: Number(course.price),
     maxCapacity: course.maxCapacity,
+    remainingSpots: course.maxCapacity - confirmedCount,
     schedule: Array.isArray(course.schedule) ? course.schedule : [],
     status: course.status,
     createdAt: course.createdAt,
@@ -52,7 +64,7 @@ export const courseService = {
       include: { coach: true },
       orderBy: { createdAt: 'desc' }
     })
-    return courses.map(normalizeCourse)
+    return Promise.all(courses.map(normalizeCourse))
   },
 
   async detail(id: number) {
@@ -62,6 +74,20 @@ export const courseService = {
       throw new AppError(`Course[id=${id}] detail failed: id not found role=${UserRole.STUDENT}`, 404, ErrorCodes.COURSE_NOT_FOUND, 'Course', 'id', UserRole.STUDENT)
     }
     return normalizeCourse(course)
+  },
+
+  async checkAvailability(courseId: number): Promise<{ available: boolean; remaining: number; maxCapacity: number }> {
+    const course = await prisma.course.findUnique({ where: { id: courseId } })
+    if (!course) {
+      throw new AppError(`Course[id=${courseId}] check availability failed: id not found`, 404, ErrorCodes.COURSE_NOT_FOUND, 'Course', 'id', UserRole.STUDENT)
+    }
+    const confirmedCount = await countConfirmedBookings(courseId)
+    const remaining = course.maxCapacity - confirmedCount
+    return {
+      available: remaining > 0,
+      remaining,
+      maxCapacity: course.maxCapacity
+    }
   },
 
   async create(coachId: number, role: string, payload: z.infer<typeof courseCreateSchema>) {
@@ -84,7 +110,7 @@ export const courseService = {
         include: { coach: true }
       })
       logger.info('COURSE_CREATE_SUCCESS', { id: course.id, schedule: payload.schedule.join(',') })
-      return normalizeCourse(course)
+      return await normalizeCourse(course)
     } catch {
       logger.error('COURSE_CREATE_FAILED', { coachId })
       throw new AppError(`Course[coach_id=${coachId}] create failed: schedule invalid role=${role}`, 400, ErrorCodes.COURSE_COACH_REQUIRED, 'Course', 'schedule', role)

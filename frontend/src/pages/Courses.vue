@@ -38,8 +38,11 @@ const bookingStore = useBookingStore()
 const userStore = useUserStore()
 
 async function bookCourse(course: Course, scheduleTime: string) {
-  await bookingStore.create(course.id, scheduleTime)
-  ElMessage.success(`预约已提交：${course.title}`)
+  try {
+    await bookingStore.create(course.id, scheduleTime)
+    ElMessage.success(`预约已提交：${course.title}`)
+  } catch {
+  }
 }
 
 onMounted(async () => {

@@ -75,8 +75,11 @@ const { stats } = useBookingStats()
 const latestMetric = computed(() => metricStore.list[metricStore.list.length - 1])
 
 async function bookCourse(course: Course, scheduleTime: string) {
-  await bookingStore.create(course.id, scheduleTime)
-  ElMessage.success(`已预约 ${course.title}`)
+  try {
+    await bookingStore.create(course.id, scheduleTime)
+    ElMessage.success(`已预约 ${course.title}`)
+  } catch {
+  }
 }
 
 onMounted(async () => {

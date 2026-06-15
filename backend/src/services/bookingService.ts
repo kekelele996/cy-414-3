@@ -5,10 +5,22 @@ import { UserRole } from '../constants/user'
 import { AppError } from '../utils/AppError'
 import { formatBookingStatus } from '../utils/formatters'
 import { logger } from '../utils/logger'
+import { courseService } from './courseService'
 import type { z } from 'zod'
 import type { bookingCreateSchema } from '../models/Booking'
 
-function toBookingDto(booking: any) {
+async function countConfirmedBookings(courseId: number): Promise<number> {
+  return prisma.booking.count({
+    where: {
+      courseId,
+      status: BookingStatus.CONFIRMED
+    }
+  })
+}
+
+async function toBookingDto(booking: any) {
+  const courseId = booking.course?.id
+  const confirmedCount = courseId ? await countConfirmedBookings(courseId) : 0
   return {
     id: booking.id,
     userId: booking.userId,
@@ -26,6 +38,7 @@ function toBookingDto(booking: any) {
           duration: booking.course.duration,
           price: Number(booking.course.price),
           maxCapacity: booking.course.maxCapacity,
+          remainingSpots: booking.course.maxCapacity - confirmedCount,
           schedule: Array.isArray(booking.course.schedule) ? booking.course.schedule : [],
           status: booking.course.status,
           coach: booking.course.coach
@@ -66,7 +79,7 @@ export const bookingService = {
       include: { course: { include: { coach: true } } },
       orderBy: { scheduleTime: 'asc' }
     })
-    return bookings.map(toBookingDto)
+    return Promise.all(bookings.map(toBookingDto))
   },
 
   async upcoming(userId: number, role: string) {
@@ -81,6 +94,11 @@ export const bookingService = {
       logger.warn('BOOKING_CREATE_FAILED', { courseId: payload.courseId })
       throw new AppError(`Booking[course_id=${payload.courseId}] create failed: Course[id] missing role=${UserRole.STUDENT}`, 404, ErrorCodes.COURSE_NOT_FOUND, 'Booking', 'course_id', UserRole.STUDENT)
     }
+    const availability = await courseService.checkAvailability(payload.courseId)
+    if (!availability.available) {
+      logger.warn('BOOKING_CREATE_COURSE_FULL', { courseId: payload.courseId })
+      throw new AppError(`Booking[course_id=${payload.courseId}] create failed: course is full role=${UserRole.STUDENT}`, 409, ErrorCodes.BOOKING_COURSE_FULL, 'Booking', 'course_id', UserRole.STUDENT)
+    }
     const booking = await prisma.booking.create({
       data: {
         userId,
@@ -92,7 +110,7 @@ export const bookingService = {
       include: { course: { include: { coach: true } } }
     })
     logger.info('BOOKING_CREATE_SUCCESS', { id: booking.id })
-    return toBookingDto(booking)
+    return await toBookingDto(booking)
   },
 
   async confirm(id: number, coachId: number, role: string) {

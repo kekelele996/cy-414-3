@@ -14,6 +14,7 @@ export const Messages = {
   BODY_METRIC_CREATED: 'BodyMetric[id] created and bmi recalculated',
   BODY_METRIC_TREND_EMPTY: 'BodyMetric[trend] empty: show first-record prompt',
   FRONTEND_TOAST_BOOKING_CREATED: '预约已提交，等待教练确认',
+  FRONTEND_TOAST_COURSE_FULL: '该课程已约满',
   FRONTEND_TOAST_BOOKING_CANCELLED: '预约已取消',
   FRONTEND_TOAST_PROFILE_SAVED: '资料已保存',
   BACKEND_RETURN_OK: 'FitPro request handled'

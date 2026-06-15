@@ -12,13 +12,17 @@
 
     <div class="meta-grid">
       <span><Timer :size="16" />{{ course.duration }} 分钟</span>
-      <span><Users :size="16" />{{ course.maxCapacity }} 人</span>
+      <span><Users :size="16" />剩余 {{ remainingDisplay }} 个名额</span>
       <span><CalendarClock :size="16" />{{ nextSchedule }}</span>
     </div>
 
     <div class="course-foot">
       <CoachAvatar :coach="course.coach" />
-      <el-dropdown v-if="course.schedule.length" trigger="click" @command="handleBook">
+      <el-dropdown
+        v-if="course.schedule.length && course.remainingSpots > 0"
+        trigger="click"
+        @command="handleBook"
+      >
         <el-button type="primary" :icon="CalendarPlus">预约</el-button>
         <template #dropdown>
           <el-dropdown-menu>
@@ -28,6 +32,14 @@
           </el-dropdown-menu>
         </template>
       </el-dropdown>
+      <el-button
+        v-else-if="course.remainingSpots <= 0"
+        type="info"
+        :icon="CalendarPlus"
+        disabled
+      >
+        已约满
+      </el-button>
     </div>
   </article>
 </template>
@@ -50,6 +62,11 @@ const emit = defineEmits<{
 
 const courseRef = computed(() => toRef(props, 'course').value)
 const { nextSchedule } = useCoachSchedule(courseRef)
+
+const remainingDisplay = computed(() => {
+  const remaining = props.course.remainingSpots
+  return remaining > 0 ? remaining : 0
+})
 
 function handleBook(value: string | number | object) {
   emit('book', props.course, String(value))

@@ -56,11 +56,17 @@ export const useBookingStore = defineStore('bookings', {
       }
     },
     async create(courseId: number, scheduleTime: string) {
+      const courseStore = useCourseStore()
       try {
         const booking = await bookingApi.create({ courseId, scheduleTime })
         this.list.unshift(booking)
-      } catch {
-        const course = useCourseStore().list.find(item => item.id === courseId)
+      } catch (error) {
+        const response = (error as any)?.response
+        const code = response?.data?.code
+        if (code === 'BOOKING_COURSE_FULL') {
+          throw error
+        }
+        const course = courseStore.list.find(item => item.id === courseId)
         this.list.unshift({
           id: Date.now(),
           userId: 1,
@@ -71,8 +77,13 @@ export const useBookingStore = defineStore('bookings', {
         })
       }
       this.upcoming = this.list.filter(item => activeBookingStatuses.includes(item.status))
+      await courseStore.loadCourses()
+      if (courseStore.recommended.length) {
+        await courseStore.loadRecommended()
+      }
     },
     async setStatus(id: number, status: BookingStatusValue) {
+      const courseStore = useCourseStore()
       try {
         if (status === BookingStatus.CANCELLED) await bookingApi.cancel(id)
         if (status === BookingStatus.COMPLETED) await bookingApi.complete(id)
@@ -83,6 +94,10 @@ export const useBookingStore = defineStore('bookings', {
       }
       this.list = this.list.map(item => (item.id === id ? { ...item, status } : item))
       this.upcoming = this.list.filter(item => activeBookingStatuses.includes(item.status))
+      await courseStore.loadCourses()
+      if (courseStore.recommended.length) {
+        await courseStore.loadRecommended()
+      }
     }
   }
 })
